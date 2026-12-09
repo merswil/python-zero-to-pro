@@ -172,8 +172,7 @@ svg .route2{animation:flow 1.4s linear infinite}
 .mc:hover{transform:translateY(-4px);border-color:#3a4a66;box-shadow:0 16px 30px rgba(0,0,0,.35)}
 .mc .th{background:linear-gradient(180deg,#18233a,#131b2b);border-bottom:1px solid var(--line);padding:6px 10px 0;aspect-ratio:16/9;display:grid;place-items:center}
 .mc .th svg{width:100%;height:100%;display:block}
-.mc .th svg *{animation-play-state:paused}
-.mc:hover .th svg *{animation-play-state:running}
+.mc .th svg *{animation:none!important}
 .mc .bd{padding:12px 14px 14px;display:flex;flex-direction:column;gap:8px;flex:1}
 .mc .ix{font:500 .72rem "JetBrains Mono";color:var(--mute)}
 .mc h4{font:600 .98rem/1.3 Sora;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.6em}
@@ -451,6 +450,20 @@ a.xrow:hover{background:var(--card2)}
 .radios legend{font-size:.85rem;color:var(--mute);margin-bottom:6px;padding:0}
 .radios label{display:flex;gap:8px;align-items:center;min-height:36px}
 .radios input{accent-color:var(--yel);width:18px;height:18px}
+.ftabs{display:flex;align-items:stretch;gap:2px;padding:6px 8px 0;background:#0c121d;border-bottom:1px solid var(--line);overflow-x:auto;flex-wrap:wrap}
+.ftab{display:inline-flex;align-items:center;border:1px solid transparent;border-bottom:0;border-radius:8px 8px 0 0;background:transparent}
+.ftab>button[data-f]{font:500 .8rem "JetBrains Mono";color:var(--mute);background:none;border:0;padding:7px 10px;min-height:34px;white-space:nowrap}
+.ftab>button small{font:600 .62rem Inter;color:var(--yel);margin-left:4px;border:1px solid rgba(255,212,59,.4);border-radius:99px;padding:0 5px}
+.ftab.on{background:#0e1522;border-color:var(--line)}.ftab.on>button[data-f]{color:var(--ink)}
+.fdel{background:none;border:0;color:var(--mute);font:600 .9rem Inter;padding:0 8px 0 2px;min-height:34px}
+.fdel:hover{color:var(--bad)}
+.fadd{background:none;border:1px dashed var(--line);border-radius:8px;color:var(--mute);font:600 .76rem Inter;padding:4px 10px;margin:2px 0 6px 6px}
+.fadd:hover{border-color:var(--yel);color:var(--ink)}
+.fnew{display:none;align-items:center;gap:6px;margin:2px 0 6px 6px;flex-wrap:wrap}.fnew.show{display:inline-flex}
+.fnew input{font:14px "JetBrains Mono";background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:5px 8px;width:170px;min-height:34px}
+.fnew em{color:var(--bad);font-size:.78rem;font-style:normal}
+.stepnote{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:.88rem;color:var(--mute);margin:-4px 0 12px}
+.stepb{font:700 .74rem "JetBrains Mono";color:#0b1018;background:var(--yel);border-radius:99px;padding:2px 10px}
 </style>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <canvas id="fx" aria-hidden="true"></canvas>

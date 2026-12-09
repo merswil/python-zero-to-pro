@@ -438,3 +438,96 @@ r'''def line_index(text):
     return {w: sorted(v) for w, v in index.items()}'''),
 ],
 }
+
+
+# ---------------------------------------------------------------- Projects level
+QUIZ.update({
+"build-calculator": [
+Q("Why should a library function like `divide` **raise** an error instead of printing one?", ["Printing is slower", "So the calling code decides how to handle the problem", "Python forbids print in functions", "Raising makes the result more precise"], 1, "Raising lets each caller choose: show a message, retry, or stop."),
+Q(P, ["8", "6", "add", "Error"], 0, "The dict stores the function; OPS['+'] is add, then (5, 3) calls it.", 'def add(a, b):\n    return a + b\nOPS = {"+": add}\nprint(OPS["+"](5, 3))', True),
+Q("What is a dispatch table?", ["A database table", "A dict that maps keys to functions", "A list of errors", "A sorting algorithm"], 1, "It replaces long if/elif chains."),
+Q(P, ["(12.0, '*', 3.0)", "[12, '*', 3]", "12 * 3", "36"], 0, "Unpack the three parts, convert numbers with float().", 'a, op, b = "12 * 3".split()\nprint((float(a), op, float(b)))', True),
+Q(P, ["5", "5.0", "True", "Error"], 0, "is_integer() is True for 5.0, so int() drops the .0.", 'x = 5.0\nprint(str(int(x)) if x.is_integer() else str(x))', True),
+Q("Where should `input()` and `print()` live in a well-designed program?", ["In every function", "At the edges, e.g. in main()", "Only in library functions", "In the dispatch table"], 1, "Keep calculation functions pure; do input and output in one place."),
+],
+"build-text-toolkit": [
+Q(P, ["hello", "Hello!", "hello!", "(hello)"], 0, "strip removes those characters from both ends; lower() lowercases.", 'print("(Hello!)".strip(".,!?()").lower())', True),
+Q(P, ["['Hi', ' Bye', ' Ok', '']", "['Hi', 'Bye', 'Ok']", "3", "['Hi. Bye! Ok?']"], 0, "re.split keeps the pieces between separators, including the empty end.", 'import re\nprint(re.split(r"[.!?]+", "Hi. Bye! Ok?"))', True),
+Q(P, ["hello-world", "hello--world-", "hello world", "-hello-world-"], 0, "Runs of non-alphanumerics become one dash, then strip removes the edge dashes.", 'import re\nprint(re.sub(r"[^a-z0-9]+", "-", "Hello, World!".lower()).strip("-"))', True),
+Q("What does `\\b` mean in a regular expression?", ["A backspace", "A word boundary", "Any letter", "The beginning of the text"], 1, "It matches between a word character and a non-word character."),
+Q("Why write regex patterns as raw strings like `r\"\\d+\"`?", ["They run faster", "Backslashes reach the regex engine unchanged", "They are case-insensitive", "Required by Python 3"], 1, ""),
+Q(P, ["[('b', 2), ('a', 1)]", "[('a', 1), ('b', 2)]", "{'b': 2, 'a': 1}", "Error"], 0, "Sort by count descending (the minus), then by word.", 'counts = {"a": 1, "b": 2}\nprint(sorted(counts.items(), key=lambda kv: (-kv[1], kv[0])))', True),
+],
+"build-bank": [
+Q("What is an *invariant* in a class?", ["A constant variable", "A rule that must always be true, e.g. balance ≥ 0", "A method that never changes", "A private attribute"], 1, ""),
+Q("What makes a transfer *atomic*?", ["It runs very fast", "It either fully happens or changes nothing", "It uses threads", "It logs every step"], 1, "Validate and look up everything before changing any balance."),
+Q(P, ["70", "100", "Error", "None"], 0, "The withdrawal succeeds, so 30 is subtracted.", 'class A:\n    def __init__(self):\n        self.balance = 100\n    def withdraw(self, x):\n        if x > self.balance:\n            raise ValueError("low")\n        self.balance -= x\na = A()\na.withdraw(30)\nprint(a.balance)', True),
+Q("Why create a custom exception like `InsufficientFunds`?", ["To avoid using try", "So callers can catch exactly that problem", "Python requires one per class", "To print nicer errors automatically"], 1, ""),
+Q(P, ["[('deposit', 5)]", "[['deposit', 5]]", "('deposit', 5)", "Error"], 0, "JSON turns tuples into lists; tuple(h) converts each back.", 'import json\nh = json.loads(json.dumps([("deposit", 5)]))\nprint([tuple(x) for x in h])', True),
+Q("A `@classmethod` like `Bank.from_json(text)` is typically used as…", ["A destructor", "An alternative constructor", "A private helper", "A property"], 1, ""),
+],
+"modules-imports": [
+Q("What does `import mathlib` do the second time it runs in the same program?", ["Runs mathlib.py again", "Reuses the already-loaded module object", "Raises ImportError", "Creates a copy of the module"], 1, "Modules are cached in sys.modules."),
+Q("What is the value of `__name__` inside an imported module `tools.py`?", ["\"__main__\"", "\"tools\"", "\"tools.py\"", "None"], 1, ""),
+Q("What makes a folder a regular package?", ["A main.py file", "An __init__.py file", "A setup.py file", "Its name starting with pkg_"], 1, ""),
+Q("Inside package `shapes`, what does `from .circle import area` mean?", ["Import from the module circle in this same package", "Import from the current working directory", "A syntax error", "Import every circle on the system"], 0, "The dot is a relative import."),
+Q("What does `__all__` control?", ["Which names `from module import *` brings in", "Which functions are fast", "The import order", "Private attributes in classes"], 0, ""),
+Q("Module A imports B and B imports A at the top. What is the usual fix?", ["Rename both files", "Move the shared code into a third module both can import", "Use import * everywhere", "Add more __init__.py files"], 1, ""),
+],
+"build-gradebook": [
+Q("In a layered multi-file app, which module should import nothing of ours?", ["main.py", "report.py", "models.py", "storage.py"], 2, "Dependencies point down towards the data model."),
+Q("Why put the public API in a package's `__init__.py`?", ["It runs faster", "Callers import from one place, so internal files can change freely", "Python requires it", "To hide the package from tests"], 1, ""),
+Q(P, ["Ann 4.5", "Ann 4", "Error", "Ann [5, 4]"], 0, "The property computes the average of [5, 4].", 'from dataclasses import dataclass, field\n@dataclass\nclass S:\n    name: str\n    grades: list = field(default_factory=list)\n    @property\n    def average(self):\n        return sum(self.grades) / len(self.grades)\ns = S("Ann", [5, 4])\nprint(s.name, s.average)', True),
+Q("Why use `field(default_factory=list)` in a dataclass?", ["To make grades private", "So each instance gets its own new list", "To sort the list", "It is faster than []"], 1, "A plain [] default would be shared by every instance."),
+Q(P, ["None", "Error", "[]", "0"], 0, "max() with default= returns the default for an empty sequence.", 'print(max([], key=len, default=None))', True),
+Q("Why should `handle(command, students)` **return** text instead of printing it?", ["Printing is not allowed", "It can be tested without capturing output and reused elsewhere", "Return is faster", "So input() works"], 1, ""),
+],
+})
+
+EXAM_TASKS["Projects"] = [
+T("Unit converter library", 2, r'''Write a mini library: `c_to_f(c)`, `f_to_c(f)` (both rounded to 1 decimal) and `convert(value, unit)` where `unit` is `"C"` (convert to °F) or `"F"` (convert to °C), raising `ValueError` for other units.''',
+r'''def c_to_f(c):
+    pass
+
+
+def f_to_c(f):
+    pass
+
+
+def convert(value, unit):
+    pass''',
+r'''check(c_to_f(100) == 212.0 and f_to_c(32) == 0.0 and f_to_c(100) == 37.8, "conversions")
+check(convert(0, "C") == 32.0 and convert(212, "F") == 100.0, "convert")
+check(raises(ValueError, convert, 1, "K"), "unknown unit raises ValueError")''',
+r'''def c_to_f(c):
+    return round(c * 9 / 5 + 32, 1)
+
+
+def f_to_c(f):
+    return round((f - 32) * 5 / 9, 1)
+
+
+def convert(value, unit):
+    if unit == "C":
+        return c_to_f(value)
+    if unit == "F":
+        return f_to_c(value)
+    raise ValueError(f"unknown unit: {unit}")'''),
+dict(title="Inventory modules", level=3, task=r'''Write `inventory.py` with `add_item(stock, name, qty)` (returns a **new** dict with the quantity added) and `low_stock(stock, limit=5)` (sorted names below the limit). In `main.py`, import the module as `inv`, add 3 pens to `{"pen": 1, "ink": 9}` and print `inv.low_stock(...)`.''',
+starter={"main.py": "# import inventory as inv\n", "inventory.py": "def add_item(stock, name, qty):\n    pass\n\n\ndef low_stock(stock, limit=5):\n    pass\n"},
+tests=r'''import inventory
+s = {"pen": 1}
+check(inventory.add_item(s, "pen", 3) == {"pen": 4} and s == {"pen": 1}, "add_item returns a new dict")
+check(inventory.low_stock({"a": 1, "b": 9, "c": 2}) == ["a", "c"], "low_stock")
+check("import inventory as inv" in FILES["main.py"] and OUTPUT.strip() == "['pen']", "main imports as inv and prints ['pen']")''',
+solution={"main.py": 'import inventory as inv\n\nstock = inv.add_item({"pen": 1, "ink": 9}, "pen", 3)\nprint(inv.low_stock(stock))\n',
+          "inventory.py": "def add_item(stock, name, qty):\n    new = dict(stock)\n    new[name] = new.get(name, 0) + qty\n    return new\n\n\ndef low_stock(stock, limit=5):\n    return sorted(n for n, q in stock.items() if q < limit)\n"}, hint=""),
+dict(title="Shapes package", level=3, task=r'''Create package `geo` with `geo/area.py` (`rect(w, h)`, `circle(r)` rounded to 2 decimals) and `geo/__init__.py` re-exporting both with a relative import. `main.py` does `import geo` and prints `geo.rect(2, 5)` and `geo.circle(1)`.''',
+starter={"main.py": "import geo\n\nprint(geo.rect(2, 5))\nprint(geo.circle(1))\n"},
+tests=r'''import geo
+check(geo.rect(2, 5) == 10 and geo.circle(1) == 3.14, "functions")
+check("from ." in FILES.get("geo/__init__.py", ""), "re-export with a relative import")
+check(LINES == ["10", "3.14"], "main output")''',
+solution={"main.py": "import geo\n\nprint(geo.rect(2, 5))\nprint(geo.circle(1))\n", "geo/__init__.py": "from .area import circle, rect\n",
+          "geo/area.py": "import math\n\n\ndef rect(w, h):\n    return w * h\n\n\ndef circle(r):\n    return round(math.pi * r ** 2, 2)\n"}, hint=""),
+]

@@ -6,7 +6,8 @@ const LEVELS = [
   {name:"Beginner", slug:"exam-beginner", min:25},
   {name:"Intermediate", slug:"exam-intermediate", min:30},
   {name:"Advanced", slug:"exam-advanced", min:35},
-  {name:"Professional", slug:"exam-professional", min:35}];
+  {name:"Professional", slug:"exam-professional", min:35},
+  {name:"Projects", slug:"exam-projects", min:40}];
 const mods = COURSE.mods;
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -19,7 +20,10 @@ let store = {done:{}, code:{}, quiz:{}, exams:{}, tries:{}};
 try { const raw = localStorage.getItem(KEY); if (raw) store = Object.assign(store, JSON.parse(raw)); } catch (e) {}
 ["done", "code", "quiz", "exams", "tries"].forEach(k => { if (!store[k] || typeof store[k] !== "object") store[k] = {}; });
 let saveT;
-function save(){ clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {} }, 300); }
+const flush = () => { clearTimeout(saveT); try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {} };
+function save(){ clearTimeout(saveT); saveT = setTimeout(flush, 300); }
+addEventListener("pagehide", flush);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flush(); });
 const exKey = (m, i) => m.id + ":" + i;
 const modDone = m => m.E.filter((_, i) => store.done[exKey(m, i)]).length;
 const totalEx = mods.reduce((a, m) => a + m.E.length, 0);
@@ -155,12 +159,12 @@ function makeEditor(host, code, onRun, onChange, label){
         Esc:c => c.getInputField().blur()},
       hintOptions:{hint:hinter, completeSingle:false}});
     cm.getInputField().setAttribute("aria-label", label || t("a_editor"));
-    cm.on("inputRead", (c, ch) => { if (/^\w$/.test(ch.text[0] || "") && ch.origin === "+input") c.showHint({hint:hinter, completeSingle:false}); });
+    cm.on("inputRead", (c, ch) => { if (c.showHint && /^\w$/.test(ch.text[0] || "") && ch.origin === "+input") c.showHint({hint:hinter, completeSingle:false}); });
     let mark = null, vz = [];
     const clearViz = () => { vz.forEach(([n, c]) => cm.removeLineClass(n, "background", c)); vz = []; };
     cm.on("change", () => { if (mark !== null) { cm.removeLineClass(mark, "background", "errline"); mark = null; } onChange && onChange(cm.getValue()); });
-    return {get:() => cm.getValue(), set:v => cm.setValue(v), refresh:() => cm.refresh(), clearViz,
-      markLine:n => { if (mark !== null) cm.removeLineClass(mark, "background", "errline"); if (n >= 1 && n <= cm.lineCount()) { mark = n - 1; cm.addLineClass(mark, "background", "errline"); } },
+    return {cm, get:() => cm.getValue(), set:v => cm.setValue(v), refresh:() => cm.refresh(), clearViz,
+      markLine:x => { const n = x && typeof x === "object" ? x.line : x; if (mark !== null) cm.removeLineClass(mark, "background", "errline"); if (n >= 1 && n <= cm.lineCount()) { mark = n - 1; cm.addLineClass(mark, "background", "errline"); } },
       viz:(next, prev) => { clearViz(); if (prev >= 1 && prev <= cm.lineCount() && prev !== next) { cm.addLineClass(prev - 1, "background", "vzprev"); vz.push([prev - 1, "vzprev"]); }
         if (next >= 1 && next <= cm.lineCount()) { cm.addLineClass(next - 1, "background", "vznext"); vz.push([next - 1, "vznext"]); cm.scrollIntoView({line:next - 1, ch:0}, 60); } }};
   }
@@ -168,7 +172,65 @@ function makeEditor(host, code, onRun, onChange, label){
   ta.addEventListener("keydown", e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); onRun(); } if (e.key === "Tab" && !e.shiftKey) { e.preventDefault(); ta.setRangeText("    ", ta.selectionStart, ta.selectionEnd, "end"); } });
   ta.addEventListener("input", () => onChange && onChange(ta.value));
   host.appendChild(ta);
-  return {get:() => ta.value, set:v => { ta.value = v; }, refresh(){}, markLine(){}, viz(){}, clearViz(){}};
+  return {ta, get:() => ta.value, set:v => { ta.value = v; }, refresh(){}, markLine(){}, viz(){}, clearViz(){}};
+}
+
+/* ---------- multi-file programs: tabs over one editor ---------- */
+const PAYLOAD = "#PYZERO-FILES\n";
+const isFiles = c => typeof c === "string" && c.startsWith(PAYLOAD);
+const unpackFiles = c => JSON.parse(c.slice(PAYLOAD.length));
+const packFiles = (files, entry) => PAYLOAD + JSON.stringify({files, entry});
+const FILE_RE = /^[A-Za-z_][\w]*(\/[A-Za-z_][\w]*)*\.py$/;
+function makeCodeEditor(host, code, onRun, onChange, label){
+  if (!isFiles(code)) return makeEditor(host, code, onRun, onChange, label);
+  let {files, entry} = unpackFiles(code);
+  let cur = entry, docs = {};
+  host.classList.add("multi");
+  const bar = document.createElement("div"); bar.className = "ftabs"; bar.setAttribute("role", "tablist"); bar.setAttribute("aria-label", t("a_files"));
+  const area = document.createElement("div");
+  host.append(bar, area);
+  const order = () => Object.keys(files).sort((a, b) => a === entry ? -1 : b === entry ? 1 : a.localeCompare(b));
+  let inner = null;
+  const emit = () => onChange && onChange(get());
+  const sync = () => { if (inner && inner.cm) files[cur] = docs[cur].getValue(); else if (inner) files[cur] = inner.get(); };
+  const get = () => { sync(); return packFiles(Object.assign({}, files), entry); };
+  inner = makeEditor(area, files[cur], onRun, () => { sync(); emit(); }, label);
+  const mkDocs = () => { docs = {}; if (inner.cm) { Object.keys(files).forEach(f => { docs[f] = CodeMirror.Doc(files[f], "python"); }); inner.cm.swapDoc(docs[cur]); } };
+  const show = f => {
+    if (!(f in files)) return;
+    sync(); cur = f;
+    if (inner.cm) inner.cm.swapDoc(docs[f]); else inner.set(files[f]);
+    if (inner.cm) inner.cm.getInputField().setAttribute("aria-label", (label || t("a_editor")) + " · " + f);
+    draw();
+  };
+  let armedDel = null;
+  const draw = () => {
+    bar.innerHTML = order().map(f => '<span class="ftab' + (f === cur ? " on" : "") + '"><button type="button" role="tab" aria-selected="' + (f === cur) + '" data-f="' + esc(f) + '">' + esc(f) + (f === entry ? ' <small>' + t("entry") + "</small>" : "") + "</button>" +
+      (f !== entry ? '<button type="button" class="fdel" data-d="' + esc(f) + '" aria-label="' + esc(t("del_file", f)) + '" title="' + esc(t("del_file", f)) + '">' + (armedDel === f ? "?" : "×") + "</button>" : "") + "</span>").join("") +
+      '<button type="button" class="fadd">+ ' + t("add_file") + '</button><span class="fnew"><input type="text" placeholder="name.py" aria-label="' + esc(t("new_file_name")) + '" spellcheck="false"><button type="button" class="btn">' + t("create") + '</button><em role="alert"></em></span>';
+    bar.querySelectorAll("button[data-f]").forEach(b => b.onclick = () => show(b.dataset.f));
+    bar.querySelectorAll(".fdel").forEach(b => b.onclick = () => {
+      const f = b.dataset.d; sync();
+      if (files[f].trim() && armedDel !== f) { armedDel = f; draw(); setTimeout(() => { if (armedDel === f) { armedDel = null; draw(); } }, 3000); return; }
+      armedDel = null; delete files[f]; delete docs[f]; if (cur === f) { cur = entry; if (inner.cm) inner.cm.swapDoc(docs[entry]); else inner.set(files[entry]); } draw(); emit();
+    });
+    const nw = bar.querySelector(".fnew"), inp = nw.querySelector("input"), msg = nw.querySelector("em");
+    bar.querySelector(".fadd").onclick = () => { nw.classList.toggle("show"); inp.focus(); };
+    const create = () => {
+      const name = inp.value.trim();
+      if (!FILE_RE.test(name)) { msg.textContent = t("bad_file"); return; }
+      if (name in files) { msg.textContent = t("file_exists"); return; }
+      sync(); files[name] = ""; if (inner.cm) docs[name] = CodeMirror.Doc("", "python");
+      show(name); emit(); if (inner.cm) inner.cm.focus();
+    };
+    nw.querySelector("button").onclick = create;
+    inp.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); create(); } if (e.key === "Escape") nw.classList.remove("show"); };
+  };
+  mkDocs(); draw();
+  return {cm:inner.cm, get, refresh:() => inner.refresh(), clearViz:() => inner.clearViz(),
+    set(v){ if (isFiles(v)) { ({files, entry} = unpackFiles(v)); cur = entry; mkDocs(); if (!inner.cm) inner.set(files[cur]); draw(); emit(); } },
+    markLine(x){ if (x && typeof x === "object" && x.file && x.file in files && x.file !== cur) show(x.file); inner.markLine(x); },
+    viz(next, prev, file){ if (file && file in files && file !== cur) show(file); inner.viz(next, prev); }};
 }
 function highlightStatic(root){
   if (!window.CodeMirror || !CodeMirror.runMode) return;
@@ -183,7 +245,12 @@ function showOutput(el, r){
   if (r.svg && /^<svg[\s>]/.test(r.svg)) h += '<div class="tsvg">' + r.svg + "</div>";
   el.innerHTML = h;
 }
-const errLine = err => { const m = /line (\d+)/.exec(err || ""); return m ? +m[1] : 0; };
+const errLine = err => {
+  const all = [...(err || "").matchAll(/File "([^"]+)", line (\d+)/g)];
+  if (all.length) { const m = all[all.length - 1]; return {file:m[1], line:+m[2]}; }
+  const ms = [...(err || "").matchAll(/line (\d+)/g)];
+  return ms.length ? {line:+ms[ms.length - 1][1]} : {line:0};
+};
 const B = (cls, icon, label) => '<button class="btn ' + cls + '" type="button"><span aria-hidden="true">' + icon + '</span> <span class="tx">' + label + "</span></button>";
 const STDIN_HTML = () => '<div class="stdin"><label>' + t("stdin_label") + '<textarea spellcheck="false"></textarea></label></div>';
 
@@ -221,9 +288,9 @@ function showViz(panel, ed, r){
   const draw = () => {
     const s = steps[i];
     rng.value = i;
-    pos.textContent = t("vz_pos", i + 1, steps.length, s.line) + (s.ev === "return" ? " · " + t("vz_returning") : "") + (s.ev === "exception" ? " · " + t("vz_exception") : "");
-    ed.viz(s.ev === "line" ? s.line : 0, i > 0 ? steps[i - 1].line : 0);
-    if (s.ev !== "line") ed.viz(0, s.line);
+    pos.textContent = t("vz_pos", i + 1, steps.length, s.line) + (s.file ? " · " + s.file : "") + (s.ev === "return" ? " · " + t("vz_returning") : "") + (s.ev === "exception" ? " · " + t("vz_exception") : "");
+    const prevSame = i > 0 && steps[i - 1].file === s.file ? steps[i - 1].line : 0;
+    if (s.ev === "line") ed.viz(s.line, prevSame, s.file); else ed.viz(0, s.line, s.file);
     panel.querySelector(".vz-frames").innerHTML = s.frames.map((f, fi) => '<div class="vfr' + (fi === s.frames.length - 1 ? " cur" : "") + '"><div class="vh">' + esc(f.name) + "</div>" +
       (f.vars.length ? '<table class="vkv">' + f.vars.map(([k, v]) => "<tr><td>" + esc(k) + "</td><td>" + vval(v) + "</td></tr>").join("") + "</table>" : '<em class="vk">' + t("vz_novars") + "</em>") +
       (fi === s.frames.length - 1 && s.ret ? '<div class="vret">' + t("vz_returns") + " " + vval(s.ret) + "</div>" : "") + "</div>").join("") +
@@ -251,7 +318,7 @@ function showViz(panel, ed, r){
 /* A run box: editor + Run + Step + optional input + output. Used by lessons, exams and the playground. */
 function runBox(host, code, stdin, label, onChange){
   host.classList.add("box");
-  host.innerHTML = '<div class="bar2"><span class="lab">' + esc(label || "example.py") + "</span>" + B("run", "▶", t("run")) + B("stp", "⇥", t("step")) + B("ib", "⌨", t("input")) + B("rs", "↺", t("reset")) + '</div><div class="ed"></div>' + STDIN_HTML() + '<div class="viz" tabindex="-1"></div><div class="out" aria-live="polite"></div>';
+  host.innerHTML = '<div class="bar2"><span class="lab">' + esc(isFiles(code) ? t("n_files", Object.keys(unpackFiles(code).files).length) : (label || "example.py")) + "</span>" + B("run", "▶", t("run")) + B("stp", "⇥", t("step")) + B("ib", "⌨", t("input")) + B("rs", "↺", t("reset")) + '</div><div class="ed"></div>' + STDIN_HTML() + '<div class="viz" tabindex="-1"></div><div class="out" aria-live="polite"></div>';
   const [runB, stB, inB, rsB] = host.querySelectorAll(".bar2 button");
   const sd = host.querySelector(".stdin"), sta = sd.querySelector("textarea"), out = host.querySelector(".out"), vz = host.querySelector(".viz");
   sta.value = stdin || ""; if (stdin) sd.classList.add("show");
@@ -260,7 +327,7 @@ function runBox(host, code, stdin, label, onChange){
   const pre = () => { if (/\binput\s*\(/.test(ed.get()) && !sta.value) sd.classList.add("show"); if (!Runtime.ready) { out.classList.add("show"); out.innerHTML = '<span class="m">' + t("waiting") + "</span>"; } };
   const go = async () => { pre(); busy(true, runB, t("running")); const r = await Runtime.run({mode:"run", code:ed.get(), stdin:sta.value}); busy(false); showOutput(out, r); if (r.err) ed.markLine(errLine(r.err)); };
   const step = async () => { pre(); busy(true, stB, t("tracing")); const r = await Runtime.run({mode:"trace", code:ed.get(), stdin:sta.value}); busy(false); showViz(vz, ed, r); showOutput(out, r); vz.focus({preventScroll:true}); };
-  const ed = makeEditor(host.querySelector(".ed"), code, go, onChange, label);
+  const ed = makeCodeEditor(host.querySelector(".ed"), code, go, onChange, label);
   runB.onclick = go; stB.onclick = step;
   inB.onclick = () => sd.classList.toggle("show");
   rsB.onclick = () => { ed.set(code); out.classList.remove("show"); vz.classList.remove("show"); ed.clearViz(); };
@@ -371,7 +438,8 @@ function moduleView(mi){
   h += '<h2 class="sec" id="EX">' + t("exercises") + '</h2><p class="secsub">' + t("ex_intro") + ' <span class="diff d1">' + t("easy") + '</span> <span class="diff d2">' + t("medium") + '</span> <span class="diff d3">' + t("hard") + "</span></p>";
   m.E.forEach((e, i) => {
     h += '<div class="ex rv' + (store.done[exKey(m, i)] ? " done" : "") + '" id="E' + i + '"><header><span class="num">' + (mi + 1) + "." + (i + 1) + "</span><h3>" + esc(e.t) + '</h3><span class="diff d' + e.lv + '">' + [0, t("easy"), t("medium"), t("hard")][e.lv] + '</span><span class="tick">✓ ' + t("solved_one") + '</span></header><div class="task">' + e.q + "</div>" +
-      '<div class="box"><div class="bar2"><span class="lab">solution.py</span>' + B("run", "▶", t("run")) + B("chk", "✓", t("check")) + B("stp", "⇥", t("step")) + B("hb", "💡", t("hint")) + B("ib", "⌨", t("input")) + B("rs", "↺", t("reset")) + '</div><div class="ed"></div>' + STDIN_HTML() + '<div class="viz" tabindex="-1"></div><div class="res" aria-live="polite"></div><div class="out"></div></div><div class="help"></div></div>';
+      (e.step ? '<p class="stepnote"><span class="stepb">' + t("step_n", e.step[0], e.step[1]) + "</span>" + (e.step[0] > 1 ? t("step_cont") : t("step_first")) + (e.stub != null && store.code[exKey(m, i - 1)] != null ? ' <button type="button" class="btn contbtn">⤵ ' + t("continue_mine") + "</button>" : "") + "</p>" : "") +
+      '<div class="box"><div class="bar2"><span class="lab">' + (isFiles(e.s) ? t("n_files", Object.keys(unpackFiles(e.s).files).length) : "solution.py") + "</span>" + B("run", "▶", t("run")) + B("chk", "✓", t("check")) + B("stp", "⇥", t("step")) + B("hb", "💡", t("hint")) + B("ib", "⌨", t("input")) + B("rs", "↺", t("reset")) + '</div><div class="ed"></div>' + STDIN_HTML() + '<div class="viz" tabindex="-1"></div><div class="res" aria-live="polite"></div><div class="out"></div></div><div class="help"></div></div>';
   });
   h += '<h2 class="sec" id="QZ">' + t("module_exam") + '</h2><p class="secsub">' + t("quiz_intro", m.Q.length) + '</p><div id="quiz"></div>';
   h += '<nav class="pager" aria-label="' + esc(t("a_modnav")) + '">' + (prev ? '<a href="#' + prev.id + '"><small>← ' + t("prev_mod") + "</small>" + esc(prev.t) + "</a>" : "<span></span>") + (next ? '<a class="nx" href="#' + next.id + '"><small>' + t("next_mod") + " →</small>" + esc(next.t) + "</a>" : '<a class="nx" href="#exam-final"><small>' + t("finish_line") + " →</small>" + t("final_exam") + "</a>") + "</nav></div></section>";
@@ -384,6 +452,14 @@ function moduleView(mi){
   reveal($("#main"));
 }
 
+function mergeStub(prev, stub){
+  if (isFiles(prev) && stub && typeof stub === "object") {
+    const p = unpackFiles(prev);
+    for (const [f, txt] of Object.entries(stub)) p.files[f] = p.files[f] != null ? p.files[f].replace(/\s*$/, "") + "\n\n\n" + txt : txt;
+    return packFiles(p.files, p.entry);
+  }
+  return String(prev).replace(/\s*$/, "") + "\n\n\n" + stub;
+}
 function wireExercise(m, i, e, card){
   const k = exKey(m, i);
   const [runB, chkB, stB, hB, inB, rsB] = card.querySelectorAll(".bar2 button");
@@ -424,7 +500,10 @@ function wireExercise(m, i, e, card){
     const fo = help.querySelector(".force"); if (fo) fo.onclick = () => { card.dataset.force = 1; drawHelp(); };
     highlightStatic(help);
   };
-  const ed = makeEditor(card.querySelector(".ed"), store.code[k] != null ? store.code[k] : e.s, doRun, v => { store.code[k] = v; save(); }, t("a_editor_ex", e.t));
+  const saved = store.code[k];
+  const ed = makeCodeEditor(card.querySelector(".ed"), saved != null && isFiles(saved) === isFiles(e.s) ? saved : e.s, doRun, v => { store.code[k] = v; save(); }, t("a_editor_ex", e.t));
+  const cont = card.querySelector(".contbtn");
+  if (cont) cont.onclick = () => { const prev = store.code[exKey(m, i - 1)]; if (prev != null) { ed.set(mergeStub(prev, e.stub)); toast(t("continued")); } };
   runB.onclick = doRun; chkB.onclick = doCheck; stB.onclick = doStep;
   hB.onclick = () => { level = level >= 3 ? 0 : level + 1; drawHelp(); };
   inB.onclick = () => sd.classList.toggle("show");

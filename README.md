@@ -8,19 +8,25 @@ An interactive Python course that runs entirely in the browser. Read a lesson, r
 
 ## Features
 
-- **22 modules, 82 lessons**, from the first `print()` to testing, algorithms and real projects. Every technical term is explained where it first appears.
-- **447 auto-graded exercises** (about 20 per module). Press **Check** to run hidden tests; a failed check shows what was called, the expected value and what your code returned, with the difference highlighted.
+- **27 modules, 93 lessons**, from the first `print()` to testing, algorithms and real projects. Every technical term is explained where it first appears.
+- **499 auto-graded exercises** (about 20 per module). Press **Check** to run hidden tests; a failed check shows what was called, the expected value and what your code returned, with the difference highlighted.
 - **Three-level hints:** a nudge, then the "ingredients" the solution needs, then the model solution, which unlocks after two attempts.
+- **Projects level:** build real systems one step at a time. Each step adds to the code from the step before, and **Continue with my code** carries your own work forward:
+  - a calculator library, from `add`, `subtract`, `multiply` and `divide` up to a command-line calculator
+  - a text toolkit, and a bank system built from classes and custom exceptions
+  - modules and imports: your first module, `from … import`, aliases, `__name__ == "__main__"`, `__all__`, packages, relative imports and fixing a circular import
+  - a GradeBook program split across several files, then refactored into a package
+- **Multi-file editor:** projects open with file tabs (`main.py`, `calc.py`, a package folder …); you can add and delete files, and errors jump to the file and line that caused them.
 - **Step-by-step visualiser:** press **Step** to walk through any program line by line and watch variables, lists, dicts and objects change.
 - **Exams:**
-  - a 6-question exam after every module (132 questions)
-  - four timed level exams mixing theory questions with coding tasks
+  - a 6-question exam after every module (162 questions)
+  - five timed level exams mixing theory questions with coding tasks
   - a timed final exam on the whole course (pass mark 70%), which unlocks a downloadable **certificate**
 - **Playground** with `turtle` drawings and `matplotlib` charts shown under your code; packages such as `numpy` load automatically.
 - **Works offline** after the first visit, and can be installed like an app (Progressive Web App).
 - **Progress backup:** export and import your progress as a file, to move it between devices.
 - **English or French interface.** Lessons and exercises are in English.
-- **Course self-test:** runs every example, solution and exam answer (1100 checks) in your own browser.
+- **Course self-test:** runs every example, solution and exam answer (1235 checks) in your own browser.
 - **Accessible:** keyboard navigation, screen-reader labels, a skip link, and reduced motion when the device asks for it.
 
 ## Course outline
@@ -31,6 +37,7 @@ An interactive Python course that runs entirely in the browser. Read a lesson, r
 | Intermediate | Lists & Tuples · Dictionaries & Sets · Functions · Comprehensions & Functional Tools · Errors & Exceptions · Modules & Standard Library · Files, JSON & CSV |
 | Advanced | Classes & Objects · Inheritance, Dunders & Dataclasses · Iterators & Generators · Closures & Decorators · Typing, Enums & Modern Python |
 | Professional | Testing, Debugging & Professional Practice · Algorithms & Performance · Capstone Projects |
+| Projects | Build a Calculator · Build a Text Toolkit · Build a Bank System · Modules, Imports & Packages · Build a GradeBook (multi-file) |
 
 ## Project structure
 
@@ -38,6 +45,7 @@ An interactive Python course that runs entirely in the browser. Read a lesson, r
 python-zero-to-pro/
 ├── content/                  # the course itself: edit these to change lessons and exercises
 │   ├── m01_03.py … m20_22.py # modules: lessons + core exercises
+│   ├── m23_27_projects.py    # Projects level: step-by-step system builds and imports
 │   ├── x1_beginner.py …      # extra exercises, added to modules by id
 │   └── quiz.py               # module exam questions and exam-only coding tasks
 ├── src/                      # the app

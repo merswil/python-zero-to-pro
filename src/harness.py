@@ -1,6 +1,6 @@
 """PyZero runtime harness. Runs inside Pyodide (browser) and inside CPython for the build checks.
 Entry points called from JavaScript: run_program, grade, trace_program."""
-import ast, base64, io, json, math, os, re, sys, traceback, types, warnings
+import ast, base64, builtins, importlib, io, json, math, os, re, shutil, sys, tempfile, traceback, types, warnings
 
 os.environ.setdefault("MPLBACKEND", "Agg")          # draw charts to images, never to a window
 warnings.filterwarnings("ignore", message=".*non-interactive.*")
@@ -9,6 +9,35 @@ warnings.filterwarnings("ignore", message=".*FigureCanvasAgg.*")
 _FILE = "<your code>"
 _MAX_OUT = 200_000      # characters of output kept, so a huge print loop cannot freeze the page
 _MAX_STEPS = 400        # steps recorded by the visualiser
+_PAYLOAD = "#PYZERO-FILES\n"  # multi-file programs arrive as this prefix + JSON {"files": {...}, "entry": "main.py"}
+_USER = {_FILE: _FILE}  # real filename -> name shown to the learner, for the files of the current run
+
+
+def _unpack(code):
+    if code.startswith(_PAYLOAD):
+        d = json.loads(code[len(_PAYLOAD):])
+        return d["files"], d.get("entry", "main.py")
+    return None, None
+
+
+def _module_names(files):
+    names = set()
+    for rel in files:
+        if not rel.endswith(".py"):
+            continue
+        parts = rel[:-3].split("/")
+        if parts[-1] == "__init__":
+            parts = parts[:-1]
+        if parts:
+            names.add(".".join(parts))
+            names.add(parts[0])
+    return names
+
+
+def _purge(names):
+    for key in list(sys.modules):
+        if key in names or any(key.startswith(n + ".") for n in names):
+            sys.modules.pop(key, None)
 
 
 class _Capped(io.StringIO):
@@ -19,13 +48,19 @@ class _Capped(io.StringIO):
 
 
 def _fmt_error(e):
+    multi = _FILE not in _USER
     if isinstance(e, SyntaxError):
-        lines = traceback.format_exception_only(type(e), e)
-        return "".join(lines).replace('File "<your code>", ', "")
-    frames = [f for f in traceback.extract_tb(e.__traceback__) if f.filename == _FILE]
+        txt = "".join(traceback.format_exception_only(type(e), e))
+        for full, short in _USER.items():
+            txt = txt.replace('File "%s", ' % full, 'File "%s", ' % short if multi else "")
+        return txt
+    frames = [f for f in traceback.extract_tb(e.__traceback__) if f.filename in _USER]
     out = "Traceback (most recent call last):\n"
     for f in frames:
-        out += "  line %d, in %s\n" % (f.lineno, f.name)
+        if multi:
+            out += '  File "%s", line %d, in %s\n' % (_USER[f.filename], f.lineno, f.name)
+        else:
+            out += "  line %d, in %s\n" % (f.lineno, f.name)
         if f.line:
             out += "    " + f.line.strip() + "\n"
     out += "".join(traceback.format_exception_only(type(e), e))
@@ -257,8 +292,40 @@ def _exec_user(code, stdin_text="", echo=True, tracer=None):
 
     # A real module object named __main__, so doctest, dataclasses, pickle, typing and
     # unittest find the user's definitions exactly as they would in a normal script.
+    files, entry = _unpack(code)
+    folder = None
+    _USER.clear()
+    if files is not None:
+        folder = tempfile.mkdtemp(prefix="pyzero_")
+        for rel, text in files.items():
+            path = os.path.join(folder, rel)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write(text)
+        names = _module_names(files)
+        _purge(names)
+        sys.path.insert(0, folder)
+        importlib.invalidate_caches()
+        _USER[entry] = entry
+        for rel in files:
+            _USER[os.path.join(folder, rel)] = rel
+        source, fname = files.get(entry, ""), entry
+    else:
+        _USER[_FILE] = _FILE
+        source, fname = code, _FILE
+
+    def cleanup():
+        if folder:
+            if folder in sys.path:
+                sys.path.remove(folder)
+            _purge(_module_names(files))
+            shutil.rmtree(folder, ignore_errors=True)
+
     mod = types.ModuleType("__main__")
+    mod.__pz_folder__ = folder or ""
     mod.__dict__["input"] = fake_input
+    old_input = builtins.input
+    builtins.input = fake_input          # imported modules may call input() too
     tmod = _make_turtle_module()
     saved = {k: sys.modules.get(k) for k in ("__main__", "turtle")}
     old_out, old_err = sys.stdout, sys.stderr
@@ -269,7 +336,7 @@ def _exec_user(code, stdin_text="", echo=True, tracer=None):
     sys.stderr = out
     err = None
     try:
-        compiled = compile(code, _FILE, "exec")
+        compiled = compile(source, fname, "exec")
         if tracer:
             sys.settrace(tracer)
         exec(compiled, mod.__dict__)
@@ -281,6 +348,7 @@ def _exec_user(code, stdin_text="", echo=True, tracer=None):
         err = _fmt_error(e)
     finally:
         sys.settrace(None)
+        builtins.input = old_input
         sys.stdout, sys.stderr = old_out, old_err
         for k, v in saved.items():
             if v is None:
@@ -291,11 +359,13 @@ def _exec_user(code, stdin_text="", echo=True, tracer=None):
     text = out.getvalue()
     if len(text) >= _MAX_OUT:
         text += "\n... (output truncated)\n"
+    mod.__pz_cleanup__ = cleanup
     return mod, text, err, tmod
 
 
 def run_program(code, stdin_text=""):
-    _, output, err, tmod = _exec_user(code, stdin_text, echo=True)
+    mod, output, err, tmod = _exec_user(code, stdin_text, echo=True)
+    mod.__pz_cleanup__()
     try:
         images = _figures()
     except Exception as e:  # noqa
@@ -328,6 +398,7 @@ def _short(v, n=300):
 
 def grade(code, tests, stdin_text=""):
     mod, output, err, _ = _exec_user(code, stdin_text, echo=False)
+    files, _entry = _unpack(code)
     g = mod.__dict__
     results = []
 
@@ -342,7 +413,10 @@ def grade(code, tests, stdin_text=""):
         results.append(r)
 
     def run_with(stdin=""):
-        _, o, e, _t = _exec_user(code, stdin, echo=False)
+        m2, o, e, _t = _exec_user(code, stdin, echo=False)
+        m2.__pz_cleanup__()
+        if os.path.isdir(getattr(mod, "__pz_folder__", "")) and mod.__pz_folder__ not in sys.path:
+            sys.path.insert(0, mod.__pz_folder__)
         if e:
             raise RuntimeError("your program crashed with input %r:\n%s" % (stdin, e))
         return o
@@ -377,7 +451,8 @@ def grade(code, tests, stdin_text=""):
     else:
         ns = dict(g)
         ns.update(check=check, _check_cmp=_check_cmp, OUTPUT=output, LINES=output.strip().splitlines(),
-                  run_with=run_with, approx=approx, capture=capture, raises=raises, SOURCE=code)
+                  run_with=run_with, approx=approx, capture=capture, raises=raises,
+                  SOURCE="\n".join("# file: %s\n%s" % kv for kv in files.items()) if files else code, FILES=files or {})
         old_out, old_err = sys.stdout, sys.stderr
         old_main = sys.modules.get("__main__")
         sys.modules["__main__"] = mod
@@ -391,6 +466,7 @@ def grade(code, tests, stdin_text=""):
             sys.stdout, sys.stderr = old_out, old_err
             if old_main is not None:
                 sys.modules["__main__"] = old_main
+    mod.__pz_cleanup__()
     passed = bool(results) and all(r["ok"] for r in results)
     return json.dumps({"out": output, "err": err, "results": results, "passed": passed})
 
@@ -454,18 +530,26 @@ def trace_program(code, stdin_text=""):
         frames = []
         f = frame
         while f is not None:
-            if f.f_code.co_filename == _FILE:
+            if f.f_code.co_filename in _USER:
                 name = f.f_code.co_name
+                shown = _USER[f.f_code.co_filename]
                 is_mod = name == "<module>"
+                is_main = shown in (_FILE,) or f.f_globals is sys.modules.get("__main__").__dict__
                 vs = []
                 for k, v in list(f.f_locals.items()):
                     if k.startswith("__") or (is_mod and k == "input") or isinstance(v, types.ModuleType):
                         continue
                     vs.append([k, enc(v, heap)])
-                frames.append({"name": "Global frame" if is_mod else name + "()", "vars": vs})
+                if is_mod:
+                    title = "Global frame" if is_main else "module " + shown
+                else:
+                    title = name + "()" + ("" if _FILE in _USER else "  · " + shown)
+                frames.append({"name": title, "vars": vs})
             f = f.f_back
         frames.reverse()
         step = {"line": frame.f_lineno, "ev": event, "frames": frames, "heap": heap, "o": len(out_ref["o"].getvalue())}
+        if _FILE not in _USER:
+            step["file"] = _USER.get(frame.f_code.co_filename, "")
         if event == "return":
             step["ret"] = enc(arg, heap)
         if event == "exception":
@@ -473,7 +557,7 @@ def trace_program(code, stdin_text=""):
         return step
 
     def tracer(frame, event, arg):
-        if frame.f_code.co_filename != _FILE:
+        if frame.f_code.co_filename not in _USER:
             return None
         if event in ("line", "return", "exception"):
             if len(steps) >= _MAX_STEPS:
@@ -489,7 +573,8 @@ def trace_program(code, stdin_text=""):
         def getvalue(self):
             return sys.stdout.getvalue() if hasattr(sys.stdout, "getvalue") else ""
     out_ref["o"] = _Spy()
-    _, output, err, tmod = _exec_user(code, stdin_text, echo=True, tracer=tracer)
+    m, output, err, tmod = _exec_user(code, stdin_text, echo=True, tracer=tracer)
+    m.__pz_cleanup__()
     note = None
     if err == "_STOP_":
         err = None

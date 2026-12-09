@@ -11,6 +11,23 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 SRC, CONTENT, STATIC, DIST = (os.path.join(ROOT, d) for d in ("src", "content", "static", "dist"))
 SITE = os.environ.get("PYZERO_SITE", "https://merswil.github.io/python-zero-to-pro/")
 PYODIDE = "https://cdn.jsdelivr.net/pyodide/v0.27.2/full/"
+PAYLOAD = "#PYZERO-FILES\n"   # must match src/harness.py and src/app.js
+
+
+def pack(value, entry="main.py"):
+    """A multi-file program (dict of filename -> code) travels as one string: PAYLOAD + JSON."""
+    if isinstance(value, dict):
+        return PAYLOAD + json.dumps({"files": value, "entry": entry if entry in value else sorted(value)[0]}, ensure_ascii=False)
+    return value
+
+
+def plain(code):
+    """All source text of a program (multi-file programs joined), for analysis."""
+    if code.startswith(PAYLOAD):
+        return "\n".join(json.loads(code[len(PAYLOAD):])["files"].values())
+    return code
+
+
 CALLOUTS = {"tip": "Tip", "warn": "Watch out", "pro": "Professional standard", "def": "Definition", "note": "Note"}
 
 
@@ -46,8 +63,17 @@ def md(text, codes):
                 i += 1
             i += 1
             code = "\n".join(body)
-            if kind.startswith("run"):
-                stdin = kind[4:].replace("|", "\n") if kind.startswith("run:") else ""
+            if kind.startswith("run") or kind.startswith("files"):
+                stdin = kind.split(":", 1)[1].replace("|", "\n") if ":" in kind else ""
+                if kind.startswith("files"):
+                    files, name = {}, None
+                    for ln in body:
+                        mm = re.match(r"# --- (\S+) ---\s*$", ln)
+                        if mm:
+                            name = mm.group(1); files[name] = []
+                        elif name:
+                            files[name].append(ln)
+                    code = pack({k: "\n".join(v).strip("\n") + "\n" for k, v in files.items()})
                 codes.append({"c": code, "in": stdin})
                 out.append('<div class="runbox" data-i="%d"></div>' % (len(codes) - 1))
             else:
@@ -90,6 +116,7 @@ BUILTINS = {"len", "sum", "min", "max", "sorted", "range", "enumerate", "zip", "
 
 
 def ingredients(solution, starter):
+    solution, starter = plain(solution), plain(starter)
     try:
         tree = ast.parse(solution)
     except SyntaxError:
@@ -192,8 +219,16 @@ def main():
             start = len(codes)
             body = md(L["body"], codes)
             lessons.append({"t": L["title"], "h": body, "codes": list(range(start, len(codes)))})
-        exs = [{"t": e["title"], "lv": e["level"], "q": md(e["task"], []), "s": e["starter"], "x": e["tests"], "a": e["solution"],
-                "hint": e.get("hint", ""), "in": e.get("stdin", ""), "ing": ingredients(e["solution"], e["starter"])} for e in m["exercises"]]
+        exs = []
+        for e in m["exercises"]:
+            entry = e.get("entry", "main.py")
+            s_, a_ = pack(e["starter"], entry), pack(e["solution"], entry)
+            x = {"t": e["title"], "lv": e["level"], "q": md(e["task"], []), "s": s_, "x": e["tests"], "a": a_,
+                 "hint": e.get("hint", ""), "in": e.get("stdin", ""), "ing": ingredients(a_, s_)}
+            for k in ("stub", "step"):
+                if e.get(k) is not None:
+                    x[k] = e[k]
+            exs.append(x)
         data.append({"id": m["id"], "t": m["title"], "lv": m["level"], "b": m["blurb"], "L": lessons, "E": exs})
     qz = load_py(os.path.join(CONTENT, "quiz.py"))
     for m in data:
@@ -202,7 +237,7 @@ def main():
         for q in qs:
             assert 0 <= q["a"] < len(q["o"]) and len(set(q["o"])) == len(q["o"]), q
         m["Q"] = [{"q": md(q["q"], []), "c": q["code"], "o": q["o"], "a": q["a"], "w": q["why"], "out": q["out"]} for q in qs]
-    exam = {lv: [{"t": e["title"], "lv": e["level"], "q": md(e["task"], []), "s": e["starter"], "x": e["tests"], "a": e["solution"]}
+    exam = {lv: [{"t": e["title"], "lv": e["level"], "q": md(e["task"], []), "s": pack(e["starter"], e.get("entry", "main.py")), "x": e["tests"], "a": pack(e["solution"], e.get("entry", "main.py"))}
                  for e in tasks] for lv, tasks in qz.EXAM_TASKS.items()}
     items = {"mods": data, "codes": codes, "exam": exam}
     n_ex = sum(len(m["E"]) for m in data)

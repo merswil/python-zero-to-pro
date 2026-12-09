@@ -1,6 +1,11 @@
 /* Interface text in English and French. Lesson and exercise content stays in English. {0}, {1}... are placeholders. */
 const I18N = {
 en:{
+  lv_projects:"Projects", lvd_projects:"Build complete systems step by step, up to multi-file packages",
+  a_files:"Files", entry:"runs", del_file:"Delete {0}", add_file:"File", new_file_name:"New file name", create:"Create",
+  bad_file:"Use a name like utils.py or package/module.py", file_exists:"That file already exists", n_files:"{0} files",
+  step_n:"Step {0} of {1}", step_cont:"This step continues the program from the previous step.", step_first:"First step of this project.",
+  continue_mine:"Continue with my code", continued:"Loaded your code from the previous step",
   lv_beginner:"Beginner", lv_intermediate:"Intermediate", lv_advanced:"Advanced", lv_professional:"Professional",
   lvd_beginner:"Syntax, types, strings, decisions and loops", lvd_intermediate:"Data structures, functions, errors, files",
   lvd_advanced:"OOP, generators, decorators, modern typing", lvd_professional:"Testing, algorithms and real projects",
@@ -92,6 +97,11 @@ en:{
   offline_ready:"PyZero now works offline on this device"
 },
 fr:{
+  lv_projects:"Projets", lvd_projects:"Construisez des systèmes complets étape par étape, jusqu’aux paquets multi-fichiers",
+  a_files:"Fichiers", entry:"exécuté", del_file:"Supprimer {0}", add_file:"Fichier", new_file_name:"Nom du nouveau fichier", create:"Créer",
+  bad_file:"Utilisez un nom comme utils.py ou paquet/module.py", file_exists:"Ce fichier existe déjà", n_files:"{0} fichiers",
+  step_n:"Étape {0} sur {1}", step_cont:"Cette étape continue le programme de l’étape précédente.", step_first:"Première étape de ce projet.",
+  continue_mine:"Continuer avec mon code", continued:"Votre code de l’étape précédente est chargé",
   lv_beginner:"Débutant", lv_intermediate:"Intermédiaire", lv_advanced:"Avancé", lv_professional:"Professionnel",
   lvd_beginner:"Syntaxe, types, chaînes, conditions et boucles", lvd_intermediate:"Structures de données, fonctions, erreurs, fichiers",
   lvd_advanced:"POO, générateurs, décorateurs, typage moderne", lvd_professional:"Tests, algorithmes et vrais projets",

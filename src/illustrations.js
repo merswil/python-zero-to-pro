@@ -62,6 +62,20 @@ const ILL = {
 "capstone": () => shadow(60) + `<g class="rocket"><path d="M120 18 C 146 40, 150 84, 140 116 H100 C 90 84, 94 40, 120 18Z" fill="#e9eef6"/><path d="M120 18 C 133 30, 138 44, 140 56 H100 C 102 44, 107 30, 120 18Z" fill="${C.p}"/>` +
   `<circle cx="120" cy="76" r="12" fill="${C.b}" stroke="#fff" stroke-width="3"/><path d="M100 96 L80 124 L102 116Z M140 96 L160 124 L138 116Z" fill="${C.y}"/><path class="flame" d="M106 118 Q120 158 134 118Z" fill="${C.o}"/></g>` +
   [[40, 40], [200, 30], [190, 120], [36, 118], [70, 80]].map(([x, y], i) => `<circle class="twinkle" style="animation-delay:${i * .4}s" cx="${x}" cy="${y}" r="2.5" fill="${C.y}"/>`).join(""),
+"build-calculator": () => shadow(70) + box(70, 18, 100, 140, C.card2, 14) + `<rect x="80" y="30" width="80" height="30" rx="6" fill="${C.deep}"/>` + tx(150, 52, "42", C.y, 16, 'text-anchor="end" font-weight="800"') +
+  [["7", "8", "+"], ["4", "5", "−"], ["1", "2", "×"], ["0", "=", "÷"]].map((row, r) => row.map((k, c) => `<g class="pop" style="animation-delay:${(r * 3 + c) * .05}s"><rect x="${80 + c * 28}" y="${70 + r * 21}" width="24" height="17" rx="4" fill="${c === 2 ? C.y : k === "=" ? C.b : C.line}"/>${tc(92 + c * 28, 82 + r * 21, k, c === 2 ? "#0b1018" : C.ink, 10, 800)}</g>`).join("")).join(""),
+"build-text-toolkit": () => shadow(80) + box(40, 24, 110, 136, "#e9eef6", 8) + [0, 1, 2, 3, 4, 5, 6].map(i => `<rect x="54" y="${42 + i * 15}" width="${[80, 64, 76, 50, 72, 60, 40][i]}" height="6" rx="3" fill="${i === 2 ? C.y : "#b9c6da"}"/>`).join("") +
+  `<g class="bob"><circle cx="160" cy="96" r="30" fill="${C.b}" opacity=".25" stroke="${C.b}" stroke-width="7"/><path d="M181 118 L206 143" stroke="${C.b}" stroke-width="11" stroke-linecap="round"/>${tc(160, 101, "Aa", C.ink, 15, 800)}</g>`,
+"build-bank": () => shadow(86) + `<path d="M40 64 L120 26 L200 64Z" fill="${C.y}"/><rect x="40" y="64" width="160" height="10" fill="${C.y2}"/>` + [0, 1, 2, 3].map(i => `<rect x="${54 + i * 38}" y="80" width="18" height="58" rx="3" fill="${C.p}"/>`).join("") +
+  `<rect x="34" y="138" width="172" height="14" rx="3" fill="${C.y2}"/>` + tc(120, 56, "€", "#0b1018", 18, 800) +
+  `<g class="bob"><circle cx="198" cy="40" r="16" fill="${C.y}" stroke="${C.y2}" stroke-width="3"/>${tc(198, 45, "€", "#0b1018", 13, 800)}</g>`,
+"modules-imports": () => shadow() + defs + [["main.py", 20, 30, C.y], ["mathlib.py", 140, 22, C.b], ["shapes/", 140, 102, C.g]].map(([n, x, y, c], i) =>
+  `<g class="bob" style="animation-delay:${i * .3}s">${box(x, y, 82, 58, C.card2, 8)}<rect x="${x}" y="${y}" width="82" height="14" rx="7" fill="${c}"/>${tc(x + 41, y + 11, n, "#0b1018", 9, 800)}${[0, 1, 2].map(k => `<rect x="${x + 10}" y="${y + 24 + k * 10}" width="${60 - k * 14}" height="5" rx="2.5" fill="${C.line}"/>`).join("")}</g>`).join("") +
+  arrow(104, 56, 134, 50, C.y) + arrow(104, 70, 134, 120, C.y) + tx(26, 116, "import", C.y, 13, 'font-weight="800"'),
+"build-gradebook": () => shadow(86) + `<path d="M26 54 h60 l12 12 h116 v86 h-188z" fill="${C.b2}"/>` +
+  [["models", 0], ["stats", 1], ["report", 2]].map(([n, i]) => `<g class="pop" style="animation-delay:${i * .2}s">${box(46 + i * 52, 34 + i * 6, 46, 58, "#e9eef6", 6)}${tc(69 + i * 52, 52 + i * 6, n, C.b2, 8, 800)}${[0, 1].map(k => `<rect x="${54 + i * 52}" y="${60 + i * 6 + k * 10}" width="30" height="4" rx="2" fill="#b9c6da"/>`).join("")}</g>`).join("") +
+  `<path d="M26 92 h188 v60 h-188z" fill="${C.b}"/>` + tc(120, 128, "gradebook/", "#fff", 13, 800) +
+  `<g class="bob"><rect x="168" y="20" width="44" height="26" rx="13" fill="${C.y}"/>${tc(190, 37, "A+", "#0b1018", 12, 800)}</g>`
 };
 
 const ILL_EXAM = () => shadow(80) + box(64, 20, 112, 140, "#e9eef6", 10) + `<rect x="98" y="12" width="44" height="16" rx="5" fill="${C.mute}"/>` +
